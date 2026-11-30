@@ -9,7 +9,7 @@ import { ZONES, pad } from './map.js';
 import { reach, suggestStay } from './stays.js';
 import { closeDetail, openDetail, takeOver } from './detail.js';
 import { C, landOf, euro, visaLine, visaHard } from './costs.js';
-import { addMust, removeStop, setMust, isStop, isMust } from './sailing.js';
+import { addMust, removeStop, setMust, isStop, isMust, stopInfo } from './sailing.js';
 
 let id = null;
 export const portOpen = () => id;
@@ -78,6 +78,7 @@ export function drawPort() {
     <div class="in stack">
       <div class="dhead"><div><h2>${esc(p.label)}</h2><p class="soft">${esc(p.name)}${p.name.includes(land(p)) || p.label.includes(land(p)) ? '' : `, ${esc(land(p))}`}</p></div><canvas class="pglobe" aria-label="Where it is on the globe"></canvas></div>
       ${mustButton(id)}
+      ${(t => (t ? `<div class="card stack tight"><h3>On your voyage</h3>${t}</div>` : ''))(stopInfo(id))}
       <p class="ptext soft sm">Loading description</p>
       ${p.note ? `<p>${esc(p.note)}</p>` : ''}
       <div class="stack tight"><div class="sm soft">Months boats usually come and go: ${monthRange([...good].sort((a, b) => a - b)) || 'any'}</div>

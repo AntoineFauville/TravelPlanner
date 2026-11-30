@@ -4,7 +4,7 @@ import { state, score, weight, extra, save } from './store.js';
 import { $, esc, MONTHS, duration, days, n0, dateText, norm, km, toast } from './util.js';
 import { reach, suggestStay } from './stays.js';
 import { bestOrder, bestDeparture, simulate, marginal } from './sailplan.js';
-import { drawPorts, drawRoute, showWeather, setFilter, fit, flyTo, look, zoomNow, popup, drawBases } from './map.js';
+import { drawPorts, drawRoute, showWeather, setFilter, fit, flyTo, look, zoomNow, popup, drawBases, hoverInfo } from './map.js';
 import { openDetail } from './detail.js';
 import { openPort } from './port.js';
 import { badge, wanted } from './scale.js';
@@ -291,11 +291,60 @@ function timeline() {
 function paint() {
   const s = state.sail;
   drawPorts(new Set([s.start, ...s.stops]));
-  drawRoute(result ? result.items.filter(x => x.kind === 'sea').map(x => ({ line: x.line, color: SECTION[x.sec % SECTION.length] })) : []);
+  drawRoute(result ? result.items.map((x, i) => ({ x, i })).filter(({ x }) => x.kind === 'sea').map(({ x, i }) => ({ line: x.line, color: SECTION[x.sec % SECTION.length], i })) : []);
   setFilter(p => atSea(verdict(p).v));
   showWeather({ month: stormMonth, ...layers });
   legend();
 }
+
+// ---------- what the map says when you point at a leg or a stop
+const DAY = 86400000;
+const name = id => esc(portById.get(id).label);
+const into = t => (t - result.start < DAY ? 'at the very start of the voyage' : `${duration((t - result.start) / DAY)} into the voyage`);
+const crossing = x => `${x.days < 0.75 ? 'a few hours' : x.days < 45 ? days(x.days) : duration(x.days)} at sea, ${n0(x.nm)} nm${x.hard ? ', against the wind' : ''}`;
+
+export function legInfo(i) {
+  const x = result?.items[i];
+  if (!x || x.kind !== 'sea') return '';
+  return `<b>${name(x.a)} to ${name(x.b)}</b>
+    <p class="sm tipline">Leave ${dateText(x.t0)}, ${into(x.t0)}.</p>
+    <p class="sm tipline">${crossing(x)}. Arrive ${dateText(x.t1)}.</p>
+    ${x.flags?.includes('R') ? '<p class="sm tipline warn">Security risk on this leg.</p>' : ''}
+    ${result.sections > 1 ? `<p class="sm tipline soft">Section ${x.sec + 1}</p>` : ''}`;
+}
+
+// every time the route comes through this port: where from, how long there, where next
+function visits(id) {
+  const out = [];
+  result.items.forEach(x => {
+    if (x.kind === 'sea' && x.b === id) out.push({ arr: x, dep: null, at: [] });
+    else if (x.kind === 'sea' && x.a === id) { const v = out[out.length - 1]; if (v && !v.dep) v.dep = x; else out.push({ arr: null, dep: x, at: [] }); }
+    else if (x.id === id) { const v = out[out.length - 1]; if (v && !v.dep) v.at.push(x); else out.push({ arr: null, dep: null, at: [x] }); }
+  });
+  return out;
+}
+export function stopInfo(id) {
+  if (!result) return '';
+  const list = visits(id);
+  if (!list.length) return '';
+  const span = x => (x.t1 - x.t0) / DAY;
+  return list.map(v => {
+    const lines = [];
+    if (v.arr) lines.push(`You arrive ${dateText(v.arr.t1)}, ${into(v.arr.t1)}.`, `From ${name(v.arr.a)}: ${crossing(v.arr)}.`);
+    else lines.push(id === state.sail.start ? `You set off from here ${dateText(v.dep?.t0 ?? result.start)}.` : '');
+    for (const x of v.at) {
+      if (x.kind === 'stay') lines.push(`Stay ${duration(x.days)}.`);
+      if (x.kind === 'wait') lines.push(`Wait ${duration(span(x))} for the right season.`);
+      if (x.kind === 'home') lines.push(`Fly home for ${duration(span(x))}, the boat stays here.`);
+    }
+    if (v.arr && v.dep && !v.at.some(x => x.kind === 'stay')) lines.push('A short stop on the way.');
+    if (v.dep) lines.push(`Next: ${name(v.dep.b)}, ${crossing(v.dep)}, leaving ${dateText(v.dep.t0)}.`);
+    else if (v.arr) lines.push(id === state.sail.start ? 'Home again: the end of the voyage.' : 'The end of the voyage.');
+    return lines.filter(Boolean).map(t => `<p class="sm tipline">${t}</p>`).join('');
+  }).join('<hr class="tipcut">');
+}
+hoverInfo.leg = legInfo;
+hoverInfo.port = id => (document.body.dataset.view === 'sailing' ? stopInfo(id) : '');
 
 // the key in the corner of the map
 function legend() {

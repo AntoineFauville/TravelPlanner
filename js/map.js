@@ -97,9 +97,12 @@ function build() {
     filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]], ...label(['interpolate', ['linear'], ['zoom'], 5, 10, 12, 14]) });
   const round = { 'line-cap': 'round', 'line-join': 'round' };
   add({ id: 'route-glow', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#04141c', 'line-opacity': 0.55, 'line-width': 6 } });
-  add({ id: 'route', type: 'line', source: 'route', filter: ['!', ['get', 'dash']], layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': 2.6 } });
+  const lit = ['boolean', ['feature-state', 'hover'], false];
+  add({ id: 'route', type: 'line', source: 'route', filter: ['!', ['get', 'dash']], layout: round, paint: { 'line-color': ['case', lit, '#fff', ['get', 'color']], 'line-width': ['case', lit, 4.5, 2.6] } });
   add({ id: 'route-dash', type: 'line', source: 'route', filter: ['get', 'dash'],
     paint: { 'line-color': ['get', 'color'], 'line-width': 2.2, 'line-dasharray': [2, 1.6] } });
+  // an invisible wide line, so a leg is easy to point at
+  add({ id: 'route-hit', type: 'line', source: 'route', filter: ['has', 'i'], layout: round, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 16 } });
   add({ id: 'places', type: 'circle', source: 'places', layout: { 'circle-sort-key': ['get', 'score'] }, paint: {
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['+', 2.2, ['*', 0.9, ['get', 'score']]], 6, ['+', 5, ['*', 1.5, ['get', 'score']]]],
     'circle-color': ['get', 'color'], 'circle-opacity': ['case', ['>', ['get', 'score'], 0], 1, 0.75],
@@ -118,15 +121,33 @@ function build() {
   add({ id: 'base-names', type: 'symbol', source: 'bases', layout: { 'text-field': ['get', 'text'], 'text-font': bold, 'text-size': 13, 'text-offset': [0, -1], 'text-anchor': 'bottom', 'text-allow-overlap': true },
     paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(4,20,28,.95)', 'text-halo-width': 1.8 } });
 
-  const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'tip' });
-  for (const l of ['places', 'ports']) {
-    map.on('mousemove', l, e => {
-      map.getCanvas().style.cursor = 'pointer';
-      const f = e.features[0], p = f.properties;
-      tip.setLngLat(f.geometry.coordinates).setHTML(`<b>${esc(p.name || p.text)}</b>${p.sub ? `<br>${esc(p.sub)}` : ''}`).addTo(map);
-    });
-    map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; tip.remove(); });
-  }
+  // one tooltip for what is under the mouse: a port, a place, or else a leg of the voyage
+  const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'tip', maxWidth: '300px' });
+  let shown = '', leg = null;
+  const light = i => {
+    if (i === leg) return;
+    if (leg !== null) map.setFeatureState({ source: 'route', id: leg + 1 }, { hover: false });
+    leg = i;
+    if (i !== null) map.setFeatureState({ source: 'route', id: i + 1 }, { hover: true });
+  };
+  map.on('mousemove', e => {
+    const first = l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: [l] })[0];
+    const f = first('ports') || first('places'), r = !f && first('route-hit');
+    let key = '', html = '', at = null;
+    if (f) {
+      const p = f.properties, more = f.layer.id === 'ports' && hoverInfo.port?.(p.id);
+      key = `${f.layer.id}:${p.id}`; at = f.geometry.coordinates;
+      html = `<b>${esc(p.name || p.text)}</b>${p.sub ? `<br><span class="soft">${esc(p.sub)}</span>` : ''}${more || ''}`;
+    } else if (r && hoverInfo.leg) {
+      key = `leg:${r.properties.i}`; html = hoverInfo.leg(r.properties.i); at = e.lngLat;
+    }
+    light(r && html ? r.properties.i : null);
+    map.getCanvas().style.cursor = html ? 'pointer' : '';
+    if (!html) { if (shown) tip.remove(); shown = ''; return; }
+    tip.setLngLat(at);
+    if (key !== shown) { tip.setHTML(html).addTo(map); shown = key; }
+  });
+  map.on('mouseout', () => { tip.remove(); shown = ''; light(null); map.getCanvas().style.cursor = ''; });
   let hov = null;
   const hover = (id, on) => id !== null && map.setFeatureState({ source: 'countries', id }, { hover: on });
   map.on('mousemove', 'countries', e => {
@@ -142,6 +163,8 @@ function build() {
     const top = (view === 'sailing' && hit('ports')) || hit('places');
     if (top) return fire(top.layer.id === 'ports' ? 'port' : 'place', top.properties.id);
     if (view === 'sailing') {
+      const r = hoverInfo.leg && hit('route-hit');
+      if (r) return popup(e.lngLat, hoverInfo.leg(r.properties.i));
       const z = wx.danger && map.queryRenderedFeatures(e.point, { layers: ['danger'] })[0];
       if (z) return dangerPopup(z.properties.id, e.lngLat);
       const c = map.queryRenderedFeatures(e.point, { layers: ['countries'] })[0];
@@ -190,10 +213,12 @@ export function drawBases(list) {
   map.getSource('bases').setData(fc(list.map((b, i) => ({ type: 'Feature', properties: { text: `${list.length > 1 ? `${i + 1}. ` : ''}${b.name.replace(/ \(.*\)| again/, '')}` }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } }))));
 }
 
-// parts: [{ line:[[lon,lat]...], color, dash }]
+// parts: [{ line:[[lon,lat]...], color, dash, i }]. With i, hovering the line asks hoverInfo.leg(i) what to say.
+export const hoverInfo = { port: null, leg: null };
 export function drawRoute(parts) {
   if (!ready) return;
-  map.getSource('route').setData(fc(parts.map(p => ({ type: 'Feature', properties: { color: p.color, dash: !!p.dash },
+  map.getSource('route').setData(fc(parts.map(p => ({ type: 'Feature', ...(p.i === undefined ? {} : { id: p.i + 1 }),
+    properties: { color: p.color, dash: !!p.dash, ...(p.i === undefined ? {} : { i: p.i }) },
     geometry: { type: 'MultiLineString', coordinates: splitDateLine(p.line) } }))));
 }
 

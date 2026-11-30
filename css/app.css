@@ -308,6 +308,8 @@ dialog::backdrop { background: rgba(2, 8, 11, .7); }
 .maplibregl-popup-content { background: #0d2029 !important; color: var(--text); border-radius: 9px !important; padding: 8px 12px !important; font: 13.5px/1.35 var(--body); box-shadow: 0 4px 18px rgba(0, 0, 0, .4) !important; }
 .maplibregl-popup-tip { border-top-color: #0d2029 !important; border-bottom-color: #0d2029 !important; }
 .pick .maplibregl-popup-content { padding: 14px !important; }
+.tipline { margin: 3px 0 0; }
+.tipcut { border: 0; border-top: 1px solid rgba(255, 255, 255, .15); margin: 7px 0 4px; }
 .pick button.btn { width: 100%; text-align: left; margin-top: 6px; }
 .maplibregl-popup-close-button { color: var(--soft); font-size: 18px; padding: 2px 8px; }
 .maplibregl-ctrl-group { background: rgba(8, 19, 24, .8) !important; }
