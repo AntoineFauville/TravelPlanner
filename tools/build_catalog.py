@@ -81,6 +81,7 @@ PHOTO_FROM = {
 
 # Exact Wikimedia Commons file, for the few places where the article photo is poor.
 PHOTO_FILE = {
+    "Kennedy Space Center": "Kennedy Space Center VAB.jpg",
     "Samoa": "To Sua Ocean Trench, Upolu, Samoa - August 2016.jpg", "Maldives": "Guriadhoo-2019-aerial-view-Luka-Peternel.jpg",
     "Great Barrier Reef": "Whitehaven Beach - Northern End.jpg", "Nuku Hiva": "Hatiheu Bay, Nuku Hiva (French Polynesia).jpg",
     "Fakarava": "Fakarava - Lagon plage Ohavana.jpg", "São Nicolau, Cape Verde": "Xôxô Ribeira da Torre valley Santo Antão, Cabo Verde.jpg",
