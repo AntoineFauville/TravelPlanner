@@ -15,7 +15,7 @@ export function setHome(name) {
   if (drive._home && drive._home !== n) loadDrive(n).then(d => { drive = { ...d, _home: n }; cache.clear(); save('drive'); });
 }
 export const TYPES = { prehistory: 'Prehistory & early humans', temple: 'Temples', ancient: 'Ancient cities', tomb: 'Tombs & pyramids', sacred: 'Churches & sacred places',
-  fort: 'Forts', castle: 'Castles & palaces', city: 'Cities & towns', museum: 'Museums', landmark: 'Landmarks', nature: 'Wonders of nature', park: 'National parks',
+  fort: 'Forts', castle: 'Castles & palaces', city: 'Cities & towns', museum: 'Museums', space: 'Space & technology', landmark: 'Landmarks', nature: 'Wonders of nature', park: 'National parks',
   region: 'Regions to roam', themepark: 'Theme parks', zoo: 'Zoos & safari parks', event: 'Festivals & events', train: 'Train journeys', surf: 'Surfing', dive: 'Diving & snorkelling',
   wind: 'Windsurf & kite', kayak: 'Kayak & canoe', ski: 'Ski resorts', trek: 'Treks', own: 'Our own places' };
 // the long list from Wikidata is stored short: rebuild the links here

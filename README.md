@@ -45,7 +45,9 @@ Sailing results are planning estimates. Not for navigation.
 | `tools/build_countries.py` | Prices, fuel, visas and boat fees per country |
 | `js/gear.js` | Packing lists and car rules |
 | `js/port.js` | The port panel in the world tour |
-| `js/map.js` | Globe, pins and storm zones |
+| `js/map.js` | Globe, pins, and the danger, storm and wind layers of the world tour |
+| `js/danger.js` | Waters to avoid (piracy, war) and rough water, drawn by hand from IMB, UKMTO, CSSN and noonsite. Check and update them now and then |
+| `tools/build_weather.py`, `js/weather.js` | Monthly wind (NOAA reanalysis 1991-2020) and tropical storm chances (NOAA IBTrACS 1991-2024) into `data/weather.json` |
 | `js/scale.js` | The five rating levels |
 | `js/summary.js` | A few lines from Wikipedia, fetched only for the place on screen |
 | `tools/build_wikidata.py` | Castles, theme parks, zoos, parks, cities and more from Wikidata into `data/catalog_more.json`. Run after `build_catalog.py` |
@@ -54,12 +56,12 @@ Sailing results are planning estimates. Not for navigation.
 | `tools/facts.txt` | Age, civilisation and story. Edit, then run `python tools/build_facts.py` |
 | `tools/build_photos.py` | Collects the extra photos into `data/photos.json` |
 | `tools/trips.txt`, `trips_road.txt`, `trips_city.txt`, `trips_sail.txt` | Holiday trips. Edit, then run `python tools/build_trips.py` |
-| `tools/sites_prehistory.txt`, `tools/sites_nature.txt` | More places, with their facts |
+| `tools/sites_prehistory.txt`, `tools/sites_nature.txt`, `tools/sites_sea.txt` | More places, with their facts (`sites_sea.txt`: sailing islands, pirate towns, space and technology) |
 | `tools/sites.txt` | The catalogue. Edit, then run `python tools/build_catalog.py` |
 | `tools/sailing.txt` | Ports, passages and seasons. Edit, then run `python tools/build_sailing.py land-10m.json` (the file comes from the `world-atlas` npm package) |
 
 ## Data credits
 
-NASA Blue Marble, Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), OpenStreetMap via OpenFreeMap, Natural Earth, OSRM driving times, World Bank ICP price levels (CC BY 4.0), EU Weekly Oil Bulletin, visa tables from Wikipedia (CC BY-SA 4.0), and Wikipedia/Wikimedia Commons (each photo shows its author and licence), Wikidata (CC0), travel warnings from the German Federal Foreign Office and the US State Department.
+NASA Blue Marble, Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), OpenStreetMap via OpenFreeMap, Natural Earth, OSRM driving times, World Bank ICP price levels (CC BY 4.0), EU Weekly Oil Bulletin, visa tables from Wikipedia (CC BY-SA 4.0), and Wikipedia/Wikimedia Commons (each photo shows its author and licence), Wikidata (CC0), travel warnings from the German Federal Foreign Office and the US State Department, NOAA NCEP/NCAR reanalysis winds and IBTrACS storm tracks (public domain).
 
 Before selling this: the free place search (Nominatim), routing (OSRM) and map servers are for light use and need a paid or self-hosted replacement, and the Google-hosted fonts should be moved into the project. Photos of the places from Wikidata only link to their Commons page: their author and licence should be shown like the others.

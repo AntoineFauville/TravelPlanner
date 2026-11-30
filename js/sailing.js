@@ -4,17 +4,20 @@ import { state, score, weight, extra, save } from './store.js';
 import { $, esc, MONTHS, duration, days, n0, dateText, norm, km, toast } from './util.js';
 import { reach, suggestStay } from './stays.js';
 import { bestOrder, bestDeparture, simulate, marginal } from './sailplan.js';
-import { drawPorts, drawRoute, showStorms, setFilter, fit, flyTo, look, zoomNow, popup, drawBases } from './map.js';
+import { drawPorts, drawRoute, showWeather, setFilter, fit, flyTo, look, zoomNow, popup, drawBases } from './map.js';
 import { openDetail } from './detail.js';
 import { openPort } from './port.js';
 import { badge, wanted } from './scale.js';
 import { tourCost } from './tourcost.js';
 import { euro, visaOf, visaHard, landName, landOf } from './costs.js';
 import { openCompare, initCompare } from './compare.js';
+import { windColor, stormColor, WIND_KEYS, STORM_KEYS } from './weather.js';
+import { LEVEL } from './danger.js';
 
 const SECTION = ['#53cfe0', '#f7a8ff', '#ffe066', '#8ef0a0', '#ff9d7a', '#a9b8ff'];
 const CLASSIC = ['lpa', 'min', 'mtq', 'sbl', 'gal', 'mqs', 'tua', 'tah', 'bor', 'vav', 'fij', 'vil', 'thu', 'kom', 'dps', 'cck', 'mau', 'reu', 'cap', 'hel', 'hor'];
 let result = null, cost = null, order = [], stormMonth = 0, seen = false, popped = null;
+const layers = { danger: true, storms: true, wind: false };     // what the map shows besides the route
 
 function add(id, quiet) {
   const s = state.sail;
@@ -125,9 +128,10 @@ export function drawSailing() {
     </div>
     ${order.length ? `<div>${order.map((id, i) => stopRow(id, i, extraDays[id])).join('')}</div>` : ''}
     ${result ? totals() + money() + visas() + reached() + timeline() : '<p class="soft">Pick at least one stop to see the route, the dates and how long it takes.</p>'}
-    <div class="stack tight"><h3>Storm seasons on the globe</h3>
+    <div class="stack tight"><h3>Dangers and weather on the globe</h3>
+      <div class="row wxon">${[['danger', 'Dangers'], ['storms', 'Storms'], ['wind', 'Wind']].map(([k, t]) => `<label class="check"><input type="checkbox" data-wx="${k}" ${layers[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
       <div class="mstrip">${MONTHS.map((m, i) => `<button data-month="${i + 1}" aria-pressed="${stormMonth === i + 1}" title="${m}">${m[0]}</button>`).join('')}</div>
-      <p class="sm soft">Pick a month to see in red where hurricanes, typhoons and cyclones form.</p></div>
+      <p class="sm soft">${stormMonth ? `${MONTHS[stormMonth - 1]}: ` : 'Pick a month to see '}where tropical storms pass, how the wind blows on average, and which rough waters are in season. Click a coloured zone to see why it is dangerous.</p></div>
     <p class="credit">A planning estimate from typical seasons and average speed. Not for navigation. Real passages need weather routing, pilot books, visas and insurance checks.</p>
   </div>`;
   el.scrollTop = y;
@@ -289,7 +293,19 @@ function paint() {
   drawPorts(new Set([s.start, ...s.stops]));
   drawRoute(result ? result.items.filter(x => x.kind === 'sea').map(x => ({ line: x.line, color: SECTION[x.sec % SECTION.length] })) : []);
   setFilter(p => atSea(verdict(p).v));
-  showStorms(stormMonth);
+  showWeather({ month: stormMonth, ...layers });
+  legend();
+}
+
+// the key in the corner of the map
+function legend() {
+  const el = $('#wxkey');
+  if (!el) return;
+  const m = stormMonth, rows = [];
+  if (layers.danger) rows.push(`<div class="wxrow">${Object.entries(LEVEL).map(([k, t]) => `<span><i class="dz ${k}"></i>${t}</span>`).join('')}</div>`);
+  if (m && layers.storms) rows.push(`<div class="wxrow"><b>Tropical storm</b>${STORM_KEYS.map(p => `<span><i style="background:${stormColor(p)}"></i>${p}%</span>`).join('')}<small>of years, ${MONTHS[m - 1]}</small></div>`);
+  if (m && layers.wind) rows.push(`<div class="wxrow"><b>Wind</b>${WIND_KEYS.map(k => `<span><i style="background:${windColor(k)}"></i>${k}</span>`).join('')}<small>knots, average</small></div>`);
+  el.innerHTML = rows.join('');
 }
 
 export function initSailing() {
@@ -314,6 +330,12 @@ export function initSailing() {
       if (v === '') delete state.sail.stays[e.target.dataset.days];
       else state.sail.stays[e.target.dataset.days] = Math.max(0, Math.min(730, Math.round(+v) || 0));
       save('sail');
+      drawSailing();
+      return;
+    }
+    if (e.target.dataset.wx) {
+      layers[e.target.dataset.wx] = e.target.checked;
+      if (e.target.checked && e.target.dataset.wx !== 'danger' && !stormMonth) stormMonth = state.sail.month;   // storms and wind need a month
       drawSailing();
       return;
     }
@@ -351,7 +373,7 @@ export function initSailing() {
     if (d.tip) { delete s.stays[d.tip]; save('sail'); drawSailing(); }
     if (d.open) openDetail(d.open);
     if (d.leave) { s.month = +d.leave; save('sail'); drawSailing(); }
-    if (d.month) { stormMonth = stormMonth === +d.month ? 0 : +d.month; drawSailing(); if (zoomNow() > 3) look({ zoom: 2, duration: 900 }); }
+    if (d.month) { stormMonth = stormMonth === +d.month ? 0 : +d.month; drawSailing(); if (zoomNow() > 3 && !layers.wind) look({ zoom: 2, duration: 900 }); }
     if (d.do === 'compare') openCompare();
     if (d.do === 'copy') { const t = state.tours.find(x => x.id === state.tourId); toast(`${addEdition(`${t.name} copy`.replace(/( copy)+$/, ' copy'), s)} is ready. Change its stops or start month, then compare.`); $('#edname').hidden = false; $('#edname input').select(); }
     if (d.do === 'rename') { const f = $('#edname'); f.hidden = !f.hidden; if (!f.hidden) $('input', f).select(); }

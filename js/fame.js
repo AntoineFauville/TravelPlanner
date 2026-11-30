@@ -6,7 +6,7 @@ import { esc, n0 } from './util.js';
 
 // festivals, regions and activity spots point at broad articles (a whole island, a country): no fair ranking there
 const NOUN = { castle: 'castles and palaces', city: 'cities and towns', park: 'national parks', themepark: 'theme parks', zoo: 'zoos and safari parks',
-  museum: 'museums', temple: 'temples', ancient: 'ancient sites', prehistory: 'prehistoric sites', tomb: 'tombs and pyramids', sacred: 'churches and sacred places',
+  museum: 'museums', space: 'space and technology sites', temple: 'temples', ancient: 'ancient sites', prehistory: 'prehistoric sites', tomb: 'tombs and pyramids', sacred: 'churches and sacred places',
   fort: 'forts', nature: 'wonders of nature', landmark: 'landmarks', ski: 'ski resorts', trek: 'treks', train: 'train journeys' };
 const AREA = { ECS: 'Europe', TCA: 'Turkey, the Caucasus and Central Asia', MEA: 'the Middle East and North Africa', SSF: 'Africa', SAS: 'South Asia', EAS: 'East Asia and the Pacific', LCN: 'Latin America', NAC: 'North America' };
 

@@ -165,7 +165,7 @@ def sid_taken(n, ids):
 
 def main():
     rows, names = [], set()
-    for fname in ("sites.txt", "sites_prehistory.txt", "sites_nature.txt", "sites_extra.txt"):
+    for fname in ("sites.txt", "sites_prehistory.txt", "sites_nature.txt", "sites_extra.txt", "sites_sea.txt"):
         for n, line in enumerate(open(os.path.join(ROOT, "tools", fname), encoding="utf-8"), 1):
             line = line.strip()
             if not line or line.startswith("#"):

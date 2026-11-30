@@ -2,6 +2,8 @@ import { allPlaces, ports, verdict } from './data.js';
 import { state, score, extra, onChange } from './store.js';
 import { splitDateLine, esc } from './util.js';
 import { levelOf, byN } from './scale.js';
+import { DANGERS, LEVEL, dangerOn } from './danger.js';
+import { loadWeather, weatherTiles, windArrows, windHere, stormAt, stormYears, stormKm, windColor, WIND_KEYS } from './weather.js';
 
 /* global maplibregl, topojson */
 export const COLORS = { sail: '#53cfe0', inland: '#9fe08a', drive: '#cda9ff', fly: '#ffb24d' };
@@ -61,10 +63,32 @@ export function initMap() {
 }
 
 function build() {
-  for (const id of ['zones', 'countries', 'route', 'ports', 'places', 'bases']) map.addSource(id, { type: 'geojson', data: empty });
+  for (const id of ['zones', 'danger', 'danger-names', 'wind-arrows', 'countries', 'route', 'ports', 'places', 'bases']) map.addSource(id, { type: 'geojson', data: empty });
   const add = l => map.addLayer(l);
   const bold = ['Noto Sans Bold'];
   add({ id: 'zones', type: 'fill', source: 'zones', paint: { 'fill-color': '#ff5a4d', 'fill-opacity': 0.26 } });
+  // waters to avoid, and rough water
+  const DCOL = ['match', ['get', 'level'], 'avoid', '#ff4040', 'care', '#ffb020', '#a58cff'];
+  add({ id: 'danger', type: 'fill', source: 'danger', paint: { 'fill-color': DCOL, 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.42, 0.26] } });
+  add({ id: 'danger-line', type: 'line', source: 'danger', paint: { 'line-color': DCOL, 'line-width': 1.4, 'line-dasharray': [3, 2] } });
+  // wind arrows: few far away, more as you zoom in, with knots when close
+  // one arrow picture per colour of the wind key: 0-5 knots, 5-10, ...
+  [0, ...WIND_KEYS].forEach((kn, n) => {
+    const img = document.createElement('canvas'); img.width = img.height = 40;
+    const g = img.getContext('2d');
+    g.beginPath(); g.moveTo(20, 3); g.lineTo(31, 19); g.lineTo(23.5, 17); g.lineTo(23.5, 37); g.lineTo(16.5, 37); g.lineTo(16.5, 17); g.lineTo(9, 19); g.closePath();
+    g.fillStyle = windColor(kn + 2.5); g.strokeStyle = 'rgba(4,20,28,.9)'; g.lineWidth = 3; g.stroke(); g.fill();
+    map.addImage(`arrow${n}`, g.getImageData(0, 0, 40, 40), { pixelRatio: 2 });
+  });
+  const pick = ['step', ['get', 'kn'], 'arrow0', ...WIND_KEYS.flatMap((k, n) => [k, `arrow${n + 1}`])];
+  const arrow = (tier, min) => add({ id: `wind-${tier}`, type: 'symbol', source: 'wind-arrows', minzoom: min, filter: ['==', ['get', 'tier'], tier],
+    layout: { 'icon-image': pick, 'icon-rotate': ['get', 'to'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      'icon-size': ['interpolate', ['linear'], ['get', 'kn'], 0, 0.45, 12, 0.8, 25, 1.2],
+      'text-field': ['concat', ['to-string', ['get', 'kn']], ' kn'], 'text-font': bold, 'text-size': 11, 'text-offset': [0, 1.6], 'text-allow-overlap': true },
+    paint: { 'icon-opacity': ['interpolate', ['linear'], ['get', 'steady'], 2, 0.45, 8, 1], 'text-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 4.4, 1], 'text-color': '#fff', 'text-halo-color': 'rgba(4,20,28,.9)', 'text-halo-width': 1.3 } });
+  arrow(0, 0); arrow(1, 2.6); arrow(2, 3.8);
+  add({ id: 'danger-names', type: 'symbol', source: 'danger-names', minzoom: 2.2, layout: { 'text-field': ['get', 'name'], 'text-font': bold, 'text-size': 11.5, 'text-max-width': 9 },
+    paint: { 'text-color': ['match', ['get', 'level'], 'avoid', '#ffb3ad', 'care', '#ffd98a', '#d3c7ff'], 'text-halo-color': 'rgba(4,20,28,.9)', 'text-halo-width': 1.4 } });
   add({ id: 'countries', type: 'fill', source: 'countries', layout: { visibility: 'none' },
     paint: { 'fill-color': COLORS.sail, 'fill-opacity': ['case', ['get', 'on'], 0.24, ['boolean', ['feature-state', 'hover'], false], 0.16, 0] } });
   add({ id: 'country-names', type: 'symbol', source: 'osm', 'source-layer': 'place', maxzoom: 6, filter: ['==', ['get', 'class'], 'country'],
@@ -118,10 +142,19 @@ function build() {
     const top = (view === 'sailing' && hit('ports')) || hit('places');
     if (top) return fire(top.layer.id === 'ports' ? 'port' : 'place', top.properties.id);
     if (view === 'sailing') {
+      const z = wx.danger && map.queryRenderedFeatures(e.point, { layers: ['danger'] })[0];
+      if (z) return dangerPopup(z.properties.id, e.lngLat);
       const c = map.queryRenderedFeatures(e.point, { layers: ['countries'] })[0];
       if (c) fire('country', { name: c.properties.name, at: e.lngLat });
     }
   });
+  map.on('mousemove', e => { if (view === 'sailing') readout(e.lngLat); });
+  let dh = null;
+  map.on('mousemove', 'danger', e => {
+    const id = e.features[0].id;
+    if (id !== dh) { if (dh !== null) map.setFeatureState({ source: 'danger', id: dh }, { hover: false }); dh = id; map.setFeatureState({ source: 'danger', id }, { hover: true }); }
+  });
+  map.on('mouseleave', 'danger', () => { if (dh !== null) map.setFeatureState({ source: 'danger', id: dh }, { hover: false }); dh = null; });
   onChange(drawPlaces);
 }
 
@@ -193,7 +226,7 @@ export async function setView(v) {
   if (!ready) return;
   const sail = v === 'sailing';
   for (const l of ['ports', 'port-names', 'countries']) map.setLayoutProperty(l, 'visibility', sail ? 'visible' : 'none');
-  if (!sail) { showStorms(null); return; }
+  if (!sail) { showStorms(null); showWeather(null); return; }
   try { await loadCountries(); } catch { /* country shapes are optional: ports still work */ }
   drawPorts(new Set([state.sail.start, ...state.sail.stops]));
 }
@@ -211,6 +244,57 @@ export function showStorms(month) {
   if (!ready) return;
   const on = month ? Object.values(ZONES).filter(z => z.months.includes(month)) : [];
   map.getSource('zones').setData(fc(on.map(z => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...z.box, z.box[0]]] } }))));
+}
+
+// ---- the weather and danger layers of the sailing map
+const wx = { month: 0, danger: false, storms: false, wind: false };
+let wxKey = '';
+export async function showWeather(o) {
+  if (!ready) return;
+  Object.assign(wx, o || { danger: false, storms: false, wind: false });
+  const box = document.getElementById('wx');
+  const key = JSON.stringify(wx);
+  if (key === wxKey) return;
+  wxKey = key;
+  const m = wx.month, on = wx.danger ? DANGERS.filter(z => dangerOn(z, m)) : [];
+  map.getSource('danger').setData(fc(on.map(z => ({ type: 'Feature', id: DANGERS.indexOf(z) + 1,
+    properties: { id: z.id, level: z.level }, geometry: { type: 'Polygon', coordinates: [[...z.poly, z.poly[0]]] } }))));
+  map.getSource('danger-names').setData(fc(on.map(z => ({ type: 'Feature', properties: { name: z.name, level: z.level },
+    geometry: { type: 'Point', coordinates: [z.poly.reduce((a, p) => a + p[0], 0) / z.poly.length, z.poly.reduce((a, p) => a + p[1], 0) / z.poly.length] } }))));
+  const need = m && (wx.storms || wx.wind);
+  if (need) { weatherTiles(); await loadWeather(); if (key !== wxKey) return; }
+  raster('wx-storm', need && wx.storms ? `wx://storm/${m}/{z}/{x}/{y}` : null);
+  raster('wx-wind', need && wx.wind && !wx.storms ? `wx://wind/${m}/{z}/{x}/{y}` : null);
+  map.getSource('wind-arrows').setData(need && wx.wind ? windArrows(m) : empty);
+  if (box) box.hidden = !(need || wx.danger);
+  last = null;
+  map.triggerRepaint();
+}
+function raster(id, url) {
+  if (map.getLayer(id)) map.removeLayer(id);
+  if (map.getSource(id)) map.removeSource(id);
+  if (!url) return;
+  map.addSource(id, { type: 'raster', tiles: [url], tileSize: 256, maxzoom: 9 });
+  map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': id === 'wx-wind' ? 0.62 : 0.8, 'raster-fade-duration': 0 } }, 'danger');
+}
+// under the mouse: what the wind and the storms do here that month
+let last = null;
+function readout(at) {
+  const el = document.getElementById('wxhere');
+  if (!el || !wx.month || !(wx.storms || wx.wind)) { if (el) el.textContent = ''; return; }
+  if (last && Math.abs(last.lng - at.lng) < 0.3 && Math.abs(last.lat - at.lat) < 0.3) return;
+  last = at;
+  const M = new Date(2000, wx.month - 1).toLocaleString('en', { month: 'long' }), parts = [];
+  try {
+    if (wx.wind) parts.push(`Wind in ${M}: ${windHere(at.lat, at.lng, wx.month).text}`);
+    if (wx.storms) { const p = Math.round(stormAt(at.lat, at.lng, wx.month)); parts.push(p >= 2 ? `Tropical storm within ${stormKm()} km in ${p}% of ${M}s (${stormYears()})` : `No tropical storms here in ${M}`); }
+  } catch { /* still loading */ }
+  el.textContent = parts.join(' · ');
+}
+function dangerPopup(id, at) {
+  const z = DANGERS.find(x => x.id === id);
+  const months = z.months ? ` · ${z.months.map(n => new Date(2000, n - 1).toLocaleString('en', { month: 'short' })).join(', ')}` : '';
+  popup(at, `<b>${esc(z.name)}</b><br><span class="sm soft">${esc(LEVEL[z.level])}${months}</span><p class="sm" style="margin:6px 0">${esc(z.why)}</p>${z.links.map(([t, u]) => `<a class="link" target="_blank" rel="noopener" href="${esc(u)}">${esc(t)}</a>`).join(' · ')}`);
 }
 
 // keep the globe centred in the part of the screen the panels leave free
