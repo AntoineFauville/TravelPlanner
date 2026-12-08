@@ -8,6 +8,7 @@ import { fillSummary, summary } from './summary.js';
 import { fameHtml } from './fame.js';
 import { gallery, photosOf } from './photos.js';
 import { drawGlobe } from './globe.js';
+import { confetti, sparkle, puff, stamp, buzz } from './fx.js';
 
 let current = null, pics = null, busy = false, filter = '';
 // second round: look again at everything you gave one level, e.g. all your "Must visit"
@@ -133,26 +134,41 @@ function done(el, all) {
       <button class="btn" data-do="catalogue">See the ranking</button>${past.length ? '<button class="btn" data-do="undo">Undo</button>' : ''}</div></div>`;
 }
 
-function leave(dir, then) {
+// how the card goes: sideways, up with a little hop (Must), or down and grey (Not interested)
+function leave(dir, then, how = '') {
   const c = $('#discover .dcard');
   if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
   busy = true;
   c.style.setProperty('--dir', dir);
-  c.classList.add('out');
-  setTimeout(() => { busy = false; then(); }, 190);
+  c.classList.add('out', ...(how ? [how] : []));
+  setTimeout(() => { busy = false; then(); }, how ? 300 : 190);
+}
+
+// the party for each level: the bigger the wish, the bigger the fun
+function celebrate(n, match) {
+  const b = $(`#discover [data-rate="${n}"]`), card = $('#discover .dcard');
+  if (!b) return;
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if (match) { confetti(x, y, { n: 160, power: 1.15 }); confetti(innerWidth * 0.25, innerHeight, { n: 50 }); confetti(innerWidth * 0.75, innerHeight, { n: 50 }); stamp('It\'s a match!', 'match', card); buzz([20, 60, 20, 60, 40]); return; }
+  if (n === 5) { confetti(x, y); stamp('Must visit!', 'must', card); buzz([15, 50, 30]); }
+  if (n === 4) { sparkle(x, y); confetti(x, y, { n: 26, power: 0.6, shapes: ['star', 'circle'] }); }
+  if (n === 3) sparkle(x, y, ['#b9a1f2', '#ffffff']);
+  if (n === 1) { puff(x, y); stamp('Not for us', 'nope', card); buzz(12); }
 }
 
 function choose(n) {
   if (busy || !current) return;
   const id = current, name = placeById(id).name, prev = ratingOf(id, state.who), r = round;
   past.push({ kind: 'rate', id, who: state.who, prev, round: r });
+  celebrate(n, !r && n >= 4 && ratingOf(id, 1 - state.who) >= 4 && prev < 4);
   leave(n >= 4 ? 1 : -1, () => {
     current = null;
     if (r) { r.done.add(id); if (n !== prev) r.moved++; }
     setRating(id, state.who, n);
     if (n >= 4 && isMatch(id) && !r) toast(`Match! You both want to see ${name}.`);
     else toast(r && n === prev ? `${name}: still ${byN(n).text}` : `${name}: ${byN(n).text}`);
-  });
+  }, n === 5 ? 'yes' : n === 1 ? 'no' : '');
 }
 function skip() {
   if (busy || !current) return;

@@ -43,6 +43,7 @@ export async function loadData() {
   };
   // extra photos are nice to have: never wait more than a moment for them
   const photos = get('data/photos.json').then(setPhotos).catch(() => {});
+  photos.then(() => get('data/photos_more.json')).then(setPhotos).catch(() => {});      // the longer list: whenever it comes
   const home = HOMES[state.home] ? state.home : 'Bingen am Rhein';
   const [c, more, fame, s, f, tr, co, dr] = await Promise.all([get('data/catalog.json'), get('data/catalog_more.json').catch(() => []), get('data/fame.json').catch(() => ({})), get('data/sailing.json'), get('data/facts.json').catch(() => ({})), get('data/trips.json').catch(() => []), get('data/countries.json'), loadDrive(home)]);
   for (const p of c) Object.assign(p, f[p.id]);

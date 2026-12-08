@@ -3,7 +3,8 @@ import { extra, setExtra } from './store.js';
 import { esc } from './util.js';
 
 let book = {};
-export const setPhotos = b => { book = b; };
+// photos.json first, then photos_more.json (the longer list) when it arrives
+export const setPhotos = b => { book = { ...book, ...b, _last: [...(book._last || []), ...(b._last || [])] }; };
 
 const big = u => u.replace('/500px-', '/960px-').replace('?width=500', '?width=960');
 const small = u => u.replace('/960px-', '/500px-').replace('?width=960', '?width=500');

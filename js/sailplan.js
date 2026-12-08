@@ -30,9 +30,10 @@ function stormDays(zone, from, to) {
   for (let t = from; t < to; t += 5 * DAY) if (storm(zone, t)) n += 5;
   return n;
 }
+const SHORT = 120;                  // nm: a day's sail, done in any month by picking a calm day (storm seasons still count, see stormDays)
 // first day on or after t when this passage is in season
 function nextWindow(leg, t) {
-  if (leg.months.includes(month(t))) return t;
+  if (leg.nm <= SHORT || leg.months.includes(month(t))) return t;
   const d = new Date(t);
   for (let i = 1; i <= 12; i++) {
     const s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1);
@@ -63,7 +64,8 @@ function hop(from, to, t, o) {
       const dep = nextWindow(e.leg, ready);
       if (dep === Infinity) continue;
       const nm = e.leg.nm * (e.hard ? UPWIND : 1), sea = nm / (o.knots * 24), arr = dep + sea * DAY;
-      const cost = at.cost + (arr - at.t) / DAY + 2 * stormDays(portById.get(cur).zone, ready, dep) + (e.hard ? sea + 5 : 0) + (o.easyVisa && e.to !== to && hardPort(e.to) ? 15 : 0);
+      // against the wind counts three times its days plus a week: worth it for a short hop, rarely to go back over a long one
+      const cost = at.cost + (arr - at.t) / DAY + 2 * stormDays(portById.get(cur).zone, ready, dep) + (e.hard ? 2 * sea + 7 : 0) + (o.easyVisa && e.to !== to && hardPort(e.to) ? 15 : 0);
       if (!best.has(e.to) || cost < best.get(e.to).cost) best.set(e.to, { cost, t: arr, dep, sea, nm, prev: cur, e });
     }
   }

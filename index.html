@@ -23,6 +23,7 @@
     <button data-view="travel">Travel</button>
     <button data-view="holidays">Holidays</button>
     <button data-view="sailing" aria-label="Sailing world tour"><span class="lng">Sailing world tour</span><span class="sht">World tour</span></button>
+    <button data-view="journal">Been there</button>
   </nav>
   <div id="who" role="group" aria-label="Who is rating"></div>
   <button id="menuBtn" aria-label="Settings" title="Settings"><span class="lng">Settings</span><span class="sht" aria-hidden="true">⚙</span></button>
@@ -35,7 +36,7 @@
 <dialog id="settings"></dialog>
 <dialog id="compare" class="wide"></dialog>
 <div id="legend"></div>
-<div id="wx" hidden><div id="wxkey"></div><div id="wxhere"></div></div>
+<div id="wx" hidden><details id="wxctl"></details><div id="wxkey"></div><div id="wxhere"></div></div>
 <div id="toast" role="status"></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>

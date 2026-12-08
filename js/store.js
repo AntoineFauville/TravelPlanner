@@ -19,6 +19,7 @@ const blank = () => ({
   tours: [],              // editions of the world tour: { id, name, sail }
   tourId: '',
   packed: {},             // trip title -> things ticked on its packing list
+  been: { countries: [] }, // countries you have been to (ISO codes), besides those of the places marked visited
   zones: { SSF: 0.4, SAS: 0.4, LCN: 0.7 },   // how much you want to go to a part of the world (1 = fully, 0 = not at all)
   sail: {
     start: 'cux', month: 6, year: new Date().getFullYear() + 2, knots: 5.5, stops: [], musts: [], stays: {},
@@ -59,7 +60,7 @@ function revive(s) {
   toScale5(s);
   if (s.sail && !s.sail.freeDays) { s.sail.stays = {}; s.sail.freeDays = true; }
   const b = blank();
-  return linkTours({ ...b, ...s, sail: { ...b.sail, ...s.sail }, budget: { ...b.budget, ...s.budget }, tour: { ...b.tour, ...s.tour } });
+  return linkTours({ ...b, ...s, sail: { ...b.sail, ...s.sail }, budget: { ...b.budget, ...s.budget }, tour: { ...b.tour, ...s.tour }, been: { ...b.been, ...s.been } });
 }
 
 function load() {

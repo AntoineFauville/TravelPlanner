@@ -91,6 +91,7 @@ export function draw() {
         <label class="f">Days to visit<input type="number" min="0.5" max="90" step="0.5" data-x="days" value="${daysFor(p)}"></label>
         <label class="check" style="align-self:end;height:40px"><input type="checkbox" data-x="visited" ${x.visited ? 'checked' : ''}>We have been here</label>
       </div>
+      ${x.visited ? `<label class="f">When were you there?<input type="month" data-x="when" value="${esc(x.when || '')}" max="${new Date().toISOString().slice(0, 7)}"></label>` : ''}
       <label class="f">Notes<textarea rows="3" data-x="notes">${esc(x.notes || '')}</textarea></label>
       ${own ? '<button class="link quiet" data-act="remove" style="align-self:flex-start">Remove this place</button>' : ''}
     </div>`;

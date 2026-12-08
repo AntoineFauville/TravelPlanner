@@ -8,12 +8,13 @@ Double-click `start.bat` and keep its window open. It needs Python and an intern
 
 ## What is in it
 
-- **Discover**: one place at a time with several photos, its age and its story. Pick one of five levels (keys 1 to 5: not interested, maybe, cool, interesting, must visit) and the next place comes up. Both people rate separately, and the average sets the priority. When you are through, a second round shows your Must visit places again so you can keep only the real ones. Countries with an official travel warning show "High risk zone".
+- **Discover**: one place at a time with several photos, its age and its story. Pick one of five levels (keys 1 to 5: not interested, maybe, cool, interesting, must visit) and the next place comes up. Both people rate separately, and the average sets the priority. When you are through, a second round shows your Must visit places again so you can keep only the real ones. Countries with an official travel warning show "High risk zone". A Must visit gets confetti, Not interested a grey puff.
 - **Catalogue**: about 2,070 places, grouped by priority: temples and ancient sites, castles, cities, national parks, theme parks, zoos, festivals and big events, train journeys, regions, and spots for surfing, diving, windsurfing, kayaking, skiing and trekking. There are more of them close to home than far away. Hover a photo to rate it there.
 - **Settings**: how much you want to go to each part of the world. Discover and the holiday ideas follow it.
 - **Travel**: type a place or paste a list, and it is pinned on the globe. Click a pin for photos, links, notes and best months.
 - **Holidays**: long weekend, 1–2 weeks or 2–3 weeks, as road, regular, city or sailing trip. Say how many days you have and how relaxed you want it. It suggests realistic trips with few bases and real driving times, with links to itineraries, tours and Google Maps. Every trip has a cost estimate for two that follows your own limits.
-- **Sailing world tour**: click a country or port to read about it and add it as a must. Keep several editions, compare them, and see what each costs, which visas it needs and how much the boat may cost. You get a route, dates and duration that avoid storm seasons. It also shows which places to leave for the boat and which to fly to.
+- **Sailing world tour**: click a country or port to read about it and add it as a must. Keep several editions, compare them, and see what each costs, which visas it needs and how much the boat may cost. You get a route, dates and duration that avoid storm seasons. It also shows which places to leave for the boat and which to fly to. Point at a leg or a stop on the globe for dates, days at sea, the usual wind and storm chances of that month, and the tide. The Map layers box on the globe switches dangers, storms and wind by month.
+- **Been there**: the places and countries you have seen, with when and a note. It counts countries, the share of the world's land, how much of each person's Must list is done and the furthest place from home. Click a country on the globe to add it.
 
 ## Accounts and the shared plan
 
@@ -49,12 +50,15 @@ Sailing results are planning estimates. Not for navigation.
 | `js/danger.js` | Waters to avoid (piracy, war) and rough water, drawn by hand from IMB, UKMTO, CSSN and noonsite. Check and update them now and then |
 | `tools/build_weather.py`, `js/weather.js` | Monthly wind (NOAA reanalysis 1991-2020) and tropical storm chances (NOAA IBTrACS 1991-2024) into `data/weather.json` |
 | `js/scale.js` | The five rating levels |
+| `js/journal.js` | The Been there tab |
+| `js/fx.js` | Confetti, puffs and stamps in Discover |
+| `js/tides.js` | Usual tide range at each port (spring tides, rounded planning values) |
 | `js/summary.js` | A few lines from Wikipedia, fetched only for the place on screen |
 | `tools/build_wikidata.py` | Castles, theme parks, zoos, parks, cities and more from Wikidata into `data/catalog_more.json`. Run after `build_catalog.py` |
 | `tools/build_fame.py`, `js/fame.js` | How well known each place is (Wikipedia readers a month) and its rank among places of the same kind |
 | `tools/sites_extra.txt` | Events, train journeys, regions, activity spots and castles near home |
 | `tools/facts.txt` | Age, civilisation and story. Edit, then run `python tools/build_facts.py` |
-| `tools/build_photos.py` | Collects the extra photos into `data/photos.json` |
+| `tools/build_photos.py` | Collects the extra photos into `data/photos.json`; with `more`, for the longer list into `data/photos_more.json` (loaded in the background) |
 | `tools/trips.txt`, `trips_road.txt`, `trips_city.txt`, `trips_sail.txt` | Holiday trips. Edit, then run `python tools/build_trips.py` |
 | `tools/sites_prehistory.txt`, `tools/sites_nature.txt`, `tools/sites_sea.txt` | More places, with their facts (`sites_sea.txt`: sailing islands, pirate towns, space and technology) |
 | `tools/sites.txt` | The catalogue. Edit, then run `python tools/build_catalog.py` |

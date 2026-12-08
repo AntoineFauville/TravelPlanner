@@ -11,7 +11,8 @@ import { badge, wanted } from './scale.js';
 import { tourCost } from './tourcost.js';
 import { euro, visaOf, visaHard, landName, landOf } from './costs.js';
 import { openCompare, initCompare } from './compare.js';
-import { windColor, stormColor, WIND_KEYS, STORM_KEYS } from './weather.js';
+import { windColor, stormColor, WIND_KEYS, STORM_KEYS, loadWeather, weatherReady, windHere, stormAt } from './weather.js';
+import { tideText, tideShort } from './tides.js';
 import { LEVEL } from './danger.js';
 
 const SECTION = ['#53cfe0', '#f7a8ff', '#ffe066', '#8ef0a0', '#ff9d7a', '#a9b8ff'];
@@ -128,10 +129,6 @@ export function drawSailing() {
     </div>
     ${order.length ? `<div>${order.map((id, i) => stopRow(id, i, extraDays[id])).join('')}</div>` : ''}
     ${result ? totals() + money() + visas() + reached() + timeline() : '<p class="soft">Pick at least one stop to see the route, the dates and how long it takes.</p>'}
-    <div class="stack tight"><h3>Dangers and weather on the globe</h3>
-      <div class="row wxon">${[['danger', 'Dangers'], ['storms', 'Storms'], ['wind', 'Wind']].map(([k, t]) => `<label class="check"><input type="checkbox" data-wx="${k}" ${layers[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
-      <div class="mstrip">${MONTHS.map((m, i) => `<button data-month="${i + 1}" aria-pressed="${stormMonth === i + 1}" title="${m}">${m[0]}</button>`).join('')}</div>
-      <p class="sm soft">${stormMonth ? `${MONTHS[stormMonth - 1]}: ` : 'Pick a month to see '}where tropical storms pass, how the wind blows on average, and which rough waters are in season. Click a coloured zone to see why it is dangerous.</p></div>
     <p class="credit">A planning estimate from typical seasons and average speed. Not for navigation. Real passages need weather routing, pilot books, visas and insurance checks.</p>
   </div>`;
   el.scrollTop = y;
@@ -303,12 +300,40 @@ const name = id => esc(portById.get(id).label);
 const into = t => (t - result.start < DAY ? 'at the very start of the voyage' : `${duration((t - result.start) / DAY)} into the voyage`);
 const crossing = x => `${x.days < 0.75 ? 'a few hours' : x.days < 45 ? days(x.days) : duration(x.days)} at sea, ${n0(x.nm)} nm${x.hard ? ', against the wind' : ''}`;
 
+// average wind and storm chances along a leg, in the month you sail it
+const rad = d => d * Math.PI / 180;
+function bearing([a, b], [c, d]) {
+  const y = Math.sin(rad(c - a)) * Math.cos(rad(d)), x = Math.cos(rad(b)) * Math.sin(rad(d)) - Math.sin(rad(b)) * Math.cos(rad(d)) * Math.cos(rad(c - a));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+export function legWeather(x) {
+  if (!weatherReady() || !x.line || x.line.length < 2) return null;
+  const m = new Date((x.t0 + x.t1) / 2).getUTCMonth() + 1, L = x.line, n = 16, side = { nose: 0, beam: 0, behind: 0, any: 0 };
+  let kn = 0, storm = 0;
+  for (let k = 0; k < n; k++) {
+    const f = (k + 0.5) / n * (L.length - 1), j = Math.min(L.length - 2, Math.floor(f)), r = f - j;
+    const lon = L[j][0] + (L[j + 1][0] - L[j][0]) * r, lat = L[j][1] + (L[j + 1][1] - L[j][1]) * r;
+    const w = windHere(lat, lon, m), head = bearing(L[j], L[j + 1]);
+    kn += w.kn;
+    storm = Math.max(storm, stormAt(lat, lon, m));
+    const d = Math.abs(((w.from - head + 540) % 360) - 180);       // 0: wind from straight ahead, 180: from straight behind
+    side[w.steady < 4 ? 'any' : d < 60 ? 'nose' : d < 115 ? 'beam' : 'behind']++;
+  }
+  const most = Object.entries(side).sort((a, b) => b[1] - a[1])[0][0];
+  const how = { nose: 'mostly against you', beam: 'mostly from the side', behind: 'mostly from behind', any: 'from changing directions' }[most];
+  const M = new Date(2000, m - 1).toLocaleString('en', { month: 'long' }), p = Math.round(storm);
+  return { wind: `Wind in ${M}: about ${Math.round(kn / n)} knots, ${how}.`, storm: p >= 2 ? `Tropical storms pass near this route in up to ${p}% of ${M}s.` : `No tropical storms on this route in ${M}.`, risky: p >= 8 };
+}
+
 export function legInfo(i) {
   const x = result?.items[i];
   if (!x || x.kind !== 'sea') return '';
+  const w = legWeather(x), tide = tideShort(x.b);
   return `<b>${name(x.a)} to ${name(x.b)}</b>
     <p class="sm tipline">Leave ${dateText(x.t0)}, ${into(x.t0)}.</p>
     <p class="sm tipline">${crossing(x)}. Arrive ${dateText(x.t1)}.</p>
+    ${w ? `<p class="sm tipline">${w.wind}</p><p class="sm tipline ${w.risky ? 'warn' : ''}">${w.storm}</p>` : ''}
+    ${tide ? `<p class="sm tipline soft">Tide at ${name(x.b)}: ${tide}</p>` : ''}
     ${x.flags?.includes('R') ? '<p class="sm tipline warn">Security risk on this leg.</p>' : ''}
     ${result.sections > 1 ? `<p class="sm tipline soft">Section ${x.sec + 1}</p>` : ''}`;
 }
@@ -341,13 +366,25 @@ export function stopInfo(id) {
     if (v.dep) lines.push(`Next: ${name(v.dep.b)}, ${crossing(v.dep)}, leaving ${dateText(v.dep.t0)}.`);
     else if (v.arr) lines.push(id === state.sail.start ? 'Home again: the end of the voyage.' : 'The end of the voyage.');
     return lines.filter(Boolean).map(t => `<p class="sm tipline">${t}</p>`).join('');
-  }).join('<hr class="tipcut">');
+  }).join('<hr class="tipcut">') + (tideText(id) ? `<p class="sm tipline soft">${tideText(id)}</p>` : '');
 }
 hoverInfo.leg = legInfo;
 hoverInfo.port = id => (document.body.dataset.view === 'sailing' ? stopInfo(id) : '');
 
+// the switches for dangers, storms and wind, in the box on the map: one click away wherever the panel is scrolled
+function controls() {
+  const el = $('#wxctl');
+  if (!el) return;
+  const on = [['danger', 'Dangers'], ['storms', 'Storms'], ['wind', 'Wind']].filter(([k]) => layers[k]).map(x => x[1]);
+  el.innerHTML = `<summary><b>Map layers</b><span class="soft">${on.length ? on.join(', ') : 'none'}${stormMonth ? ` · ${MONTHS[stormMonth - 1]}` : ''}</span></summary>
+    <div class="row wxon">${[['danger', 'Dangers'], ['storms', 'Storms'], ['wind', 'Wind']].map(([k, t]) => `<label class="check"><input type="checkbox" data-wx="${k}" ${layers[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
+    <div class="mstrip">${MONTHS.map((m, i) => `<button data-month="${i + 1}" aria-pressed="${stormMonth === i + 1}" title="${m}">${m[0]}</button>`).join('')}</div>
+    <p class="sm soft">${stormMonth ? `${MONTHS[stormMonth - 1]}: ` : 'Pick a month to see '}where tropical storms pass, how the wind blows on average, and which rough waters are in season. Click a coloured zone to see why it is dangerous.</p>`;
+}
+
 // the key in the corner of the map
 function legend() {
+  controls();
   const el = $('#wxkey');
   if (!el) return;
   const m = stormMonth, rows = [];
@@ -382,12 +419,6 @@ export function initSailing() {
       drawSailing();
       return;
     }
-    if (e.target.dataset.wx) {
-      layers[e.target.dataset.wx] = e.target.checked;
-      if (e.target.checked && e.target.dataset.wx !== 'danger' && !stormMonth) stormMonth = state.sail.month;   // storms and wind need a month
-      drawSailing();
-      return;
-    }
     const k = e.target.dataset.s;
     if (!k) return;
     const s = state.sail;
@@ -407,6 +438,22 @@ export function initSailing() {
     drawSailing();
   });
   el.addEventListener('toggle', e => { if (e.target.classList?.contains('mdetail')) moneyOpen = e.target.open; }, true);
+  // the map layer switches in the box on the map
+  const box = $('#wx');
+  box.addEventListener('change', e => {
+    const k = e.target.dataset.wx;
+    if (!k) return;
+    layers[k] = e.target.checked;
+    if (e.target.checked && k !== 'danger' && !stormMonth) stormMonth = state.sail.month;   // storms and wind need a month
+    paint();
+  });
+  box.addEventListener('click', e => {
+    const m = e.target.closest('[data-month]')?.dataset.month;
+    if (!m) return;
+    stormMonth = stormMonth === +m ? 0 : +m;
+    paint();
+    if (zoomNow() > 3 && !layers.wind) look({ zoom: 2, duration: 900 });
+  });
   initCompare();
   el.addEventListener('click', e => {
     if (!here()) return;
@@ -422,7 +469,6 @@ export function initSailing() {
     if (d.tip) { delete s.stays[d.tip]; save('sail'); drawSailing(); }
     if (d.open) openDetail(d.open);
     if (d.leave) { s.month = +d.leave; save('sail'); drawSailing(); }
-    if (d.month) { stormMonth = stormMonth === +d.month ? 0 : +d.month; drawSailing(); if (zoomNow() > 3 && !layers.wind) look({ zoom: 2, duration: 900 }); }
     if (d.do === 'compare') openCompare();
     if (d.do === 'copy') { const t = state.tours.find(x => x.id === state.tourId); toast(`${addEdition(`${t.name} copy`.replace(/( copy)+$/, ' copy'), s)} is ready. Change its stops or start month, then compare.`); $('#edname').hidden = false; $('#edname input').select(); }
     if (d.do === 'rename') { const f = $('#edname'); f.hidden = !f.hidden; if (!f.hidden) $('input', f).select(); }
@@ -438,6 +484,7 @@ export function initSailing() {
 }
 
 export function enterSailing() {
+  loadWeather().catch(() => {});     // for the wind and storms of each leg in the tooltips
   drawBases([]);
   drawSailing();
   if (!seen && look({})) { seen = true; const p = portById.get(state.sail.start); look({ center: [p.lon - 25, 25], zoom: 2, duration: 1400 }); }

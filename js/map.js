@@ -63,7 +63,7 @@ export function initMap() {
 }
 
 function build() {
-  for (const id of ['zones', 'danger', 'danger-names', 'wind-arrows', 'countries', 'route', 'ports', 'places', 'bases']) map.addSource(id, { type: 'geojson', data: empty });
+  for (const id of ['zones', 'danger', 'danger-names', 'wind-arrows', 'world', 'countries', 'route', 'ports', 'places', 'bases']) map.addSource(id, { type: 'geojson', data: empty });
   const add = l => map.addLayer(l);
   const bold = ['Noto Sans Bold'];
   add({ id: 'zones', type: 'fill', source: 'zones', paint: { 'fill-color': '#ff5a4d', 'fill-opacity': 0.26 } });
@@ -89,6 +89,9 @@ function build() {
   arrow(0, 0); arrow(1, 2.6); arrow(2, 3.8);
   add({ id: 'danger-names', type: 'symbol', source: 'danger-names', minzoom: 2.2, layout: { 'text-field': ['get', 'name'], 'text-font': bold, 'text-size': 11.5, 'text-max-width': 9 },
     paint: { 'text-color': ['match', ['get', 'level'], 'avoid', '#ffb3ad', 'care', '#ffd98a', '#d3c7ff'], 'text-halo-color': 'rgba(4,20,28,.9)', 'text-halo-width': 1.4 } });
+  add({ id: 'world', type: 'fill', source: 'world', layout: { visibility: 'none' },
+    paint: { 'fill-color': ['case', ['get', 'on'], '#ffd166', '#ffffff'], 'fill-opacity': ['case', ['get', 'on'], ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.38], ['boolean', ['feature-state', 'hover'], false], 0.14, 0] } });
+  add({ id: 'world-line', type: 'line', source: 'world', layout: { visibility: 'none' }, filter: ['get', 'on'], paint: { 'line-color': '#ffd166', 'line-width': 1, 'line-opacity': 0.8 } });
   add({ id: 'countries', type: 'fill', source: 'countries', layout: { visibility: 'none' },
     paint: { 'fill-color': COLORS.sail, 'fill-opacity': ['case', ['get', 'on'], 0.24, ['boolean', ['feature-state', 'hover'], false], 0.16, 0] } });
   add({ id: 'country-names', type: 'symbol', source: 'osm', 'source-layer': 'place', maxzoom: 6, filter: ['==', ['get', 'class'], 'country'],
@@ -156,12 +159,21 @@ function build() {
     hover(hov, false); hov = id; hover(id, true);
   });
   map.on('mouseleave', 'countries', () => { hover(hov, false); hov = null; });
+  let wh = null;
+  const whover = (id, on) => id !== null && id !== undefined && map.setFeatureState({ source: 'world', id }, { hover: on });
+  map.on('mousemove', 'world', e => { const id = e.features[0].id; if (id !== wh) { whover(wh, false); wh = id; whover(id, true); } });
+  map.on('mouseleave', 'world', () => { whover(wh, false); wh = null; });
 
   map.on('click', e => {
     const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
     const hit = l => map.queryRenderedFeatures(box, { layers: [l] })[0];
     const top = (view === 'sailing' && hit('ports')) || hit('places');
     if (top) return fire(top.layer.id === 'ports' ? 'port' : 'place', top.properties.id);
+    if (view === 'journal') {
+      const c = map.queryRenderedFeatures(e.point, { layers: ['world'] })[0];
+      if (c) fire('land', { name: c.properties.name, at: e.lngLat });
+      return;
+    }
     if (view === 'sailing') {
       const r = hoverInfo.leg && hit('route-hit');
       if (r) return popup(e.lngLat, hoverInfo.leg(r.properties.i));
@@ -222,13 +234,17 @@ export function drawRoute(parts) {
     geometry: { type: 'MultiLineString', coordinates: splitDateLine(p.line) } }))));
 }
 
-let countries = null;
+let countries = null, topo = null;
+const getTopo = () => (topo ||= fetch('https://unpkg.com/world-atlas@2.0.2/countries-50m.json').then(r => r.json()).catch(e => { topo = null; throw e; }));
 async function loadCountries() {
   if (countries) return;
-  const t = await (await fetch('https://unpkg.com/world-atlas@2.0.2/countries-50m.json')).json();
+  countries = await shapes(new Set(ports.map(p => p.country)));
+}
+// country outlines from world-atlas, only those named in keep (all when keep is null)
+async function shapes(keep) {
+  const t = await getTopo();
   const g = topojson.feature(t, t.objects.countries);
-  const names = new Set(ports.map(p => p.country));
-  g.features = g.features.filter(f => names.has(f.properties.name));
+  if (keep) g.features = g.features.filter(f => keep.has(f.properties.name));
   // keep rings that touch the date line in one piece
   const fix = ring => {
     let off = 0;
@@ -243,7 +259,17 @@ async function loadCountries() {
     const c = f.geometry.coordinates;
     f.geometry.coordinates = f.geometry.type === 'Polygon' ? c.map(fix) : c.map(p => p.map(fix));
   });
-  countries = g;
+  return g;
+}
+
+// ---- the journal: every country of the world, the ones you have been to coloured
+let world = null;
+export async function showWorld(isOn) {
+  if (!ready) return null;
+  world ||= await shapes(null);
+  for (const f of world.features) f.properties.on = !!isOn(f.properties.name);
+  map.getSource('world').setData(world);
+  return world;
 }
 
 export async function setView(v) {
@@ -251,6 +277,7 @@ export async function setView(v) {
   if (!ready) return;
   const sail = v === 'sailing';
   for (const l of ['ports', 'port-names', 'countries']) map.setLayoutProperty(l, 'visibility', sail ? 'visible' : 'none');
+  for (const l of ['world', 'world-line']) map.setLayoutProperty(l, 'visibility', v === 'journal' ? 'visible' : 'none');
   if (!sail) { showStorms(null); showWeather(null); return; }
   try { await loadCountries(); } catch { /* country shapes are optional: ports still work */ }
   drawPorts(new Set([state.sail.start, ...state.sail.stops]));
@@ -291,7 +318,7 @@ export async function showWeather(o) {
   raster('wx-storm', need && wx.storms ? `wx://storm/${m}/{z}/{x}/{y}` : null);
   raster('wx-wind', need && wx.wind && !wx.storms ? `wx://wind/${m}/{z}/{x}/{y}` : null);
   map.getSource('wind-arrows').setData(need && wx.wind ? windArrows(m) : empty);
-  if (box) box.hidden = !(need || wx.danger);
+  if (box) box.hidden = !o;                       // the box holds the layer switches, so it stays while sailing
   last = null;
   map.triggerRepaint();
 }

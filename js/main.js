@@ -11,16 +11,18 @@ import { initPort, portOpen, drawPort } from './port.js';
 import { initTravel, enterTravel, drawTravel } from './travel.js';
 import { initHolidays, enterHolidays, drawHolidays } from './holidays.js';
 import { initSailing, enterSailing, drawSailing, onPort, onCountry } from './sailing.js';
+import { initJournal, enterJournal, drawJournal, onLand } from './journal.js';
 import { rate } from './store.js';
 
-const VIEWS = ['discover', 'catalogue', 'travel', 'holidays', 'sailing'];
-const ENTER = { travel: enterTravel, holidays: enterHolidays, sailing: enterSailing };
+const VIEWS = ['discover', 'catalogue', 'travel', 'holidays', 'sailing', 'journal'];
+const ENTER = { travel: enterTravel, holidays: enterHolidays, sailing: enterSailing, journal: enterJournal };
 let view = 'travel';
 
 function go(v) {
   view = v;
   document.body.dataset.view = v;
   for (const b of $$('#nav button')) v === b.dataset.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  $('#nav [aria-current]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });      // on a phone the tabs slide sideways
   if (location.hash.slice(1) !== v) history.replaceState(null, '', `#${v}`);
   closeDetail();
   $('#catalogue').hidden = v !== 'catalogue';
@@ -42,6 +44,7 @@ function redraw(what) {
   if (view === 'travel') drawTravel();
   if (view === 'holidays' && what !== 'trips') drawHolidays();
   if (view === 'sailing' && what !== 'sail') drawSailing();
+  if (view === 'journal') drawJournal();
   panel.scrollTop = y;
 }
 
@@ -144,7 +147,7 @@ async function start() {
     console.error(e);
     return;
   }
-  initDetail(); initTravel(); initHolidays(); initSailing(); initSettings(); initDiscover(go); initPort();
+  initDetail(); initTravel(); initHolidays(); initSailing(); initJournal(); initSettings(); initDiscover(go); initPort();
   onWho(() => save('who'));
   onWhere(id => openDetail(id));
   $('#nav').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.view; if (v) go(v); });
@@ -171,6 +174,7 @@ async function start() {
   events.addEventListener('place', e => openDetail(e.detail, false));
   events.addEventListener('port', e => onPort(e.detail));
   events.addEventListener('country', e => onCountry(e.detail));
+  events.addEventListener('land', e => onLand(e.detail));
 
   addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v !== view && VIEWS.includes(v)) go(v); });
   const first = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'travel';

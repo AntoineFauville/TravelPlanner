@@ -4,7 +4,9 @@ Order of preference: the catalogue photo, then Wikimedia Commons "quality", "fea
 "valued" photos that show the place, then the photos in its Wikipedia article.
 Author and licence are kept for each photo. Answers are cached in tools/.cache.
 
-    python tools/build_photos.py
+    python tools/build_photos.py          the curated places -> data/photos.json
+    python tools/build_photos.py more     the longer list (catalog_more.json) -> data/photos_more.json,
+                                          loaded in the background by the app
 """
 import hashlib
 import html
@@ -26,6 +28,7 @@ MAX = 6
 # photos to leave out, one Commons file name per line
 SKIP = {x.strip().replace("_", " ") for x in open(os.path.join(ROOT, "tools", "photos_skip.txt"), encoding="utf-8")}
 QUICK = "quick" in sys.argv      # use only what is already in the cache
+MORE = "more" in sys.argv
 BAD = re.compile(r"\b(maps?|karte|mapa|carte|plan|plano|layout|diagram|logo|flag|coat|seal|stamp|coins?|topographw*|relief map|banknote|portrait|locat|locator|satellite|"
                  r"nasa|iss\d*|landsat|sentinel|chart|graph|drawing|engraving|lithograph|painting|sketch|book|manuscript|page|poster|"
                  r"sign|banner|montage|collage|bust|statuette|museum|louvre|british museum|cropped face|president|minister|icon|symbol|"
@@ -36,7 +39,7 @@ def cached(url):
     return os.path.exists(os.path.join(CACHE, hashlib.md5(url.encode()).hexdigest() + ".json"))
 
 
-def fetch(url, pause=3.0):
+def fetch(url, pause=1.5 if MORE else 3.0):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, hashlib.md5(url.encode()).hexdigest() + ".json")
     if os.path.exists(path):
@@ -87,15 +90,28 @@ def clean(page):
             "lic": em.get("LicenseShortName", {}).get("value", ""), "src": ii.get("descriptionurl", "")}
 
 
+FILE = "https://commons.wikimedia.org/wiki/Special:FilePath/"
+
+
 def main():
-    cat = json.load(open(os.path.join(ROOT, "data", "catalog.json"), encoding="utf-8"))
-    titles = {s["id"]: urllib.parse.unquote(s.get("wiki", "/wiki/" + s["name"]).rsplit("/wiki/", 1)[1]).replace("_", " ") for s in cat}
-    qids = {}
-    tl = list(titles.values())
-    for i in range(0, len(tl), 40):
-        q = api(EN, prop="pageprops", ppprop="wikibase_item", titles="|".join(tl[i:i + 40]))["query"]
-        for p in q["pages"]:
-            qids[p["title"]] = p.get("pageprops", {}).get("wikibase_item")
+    if MORE:
+        # the longer list keeps its article title (w), Wikidata id (q) and photo file name (f) in short fields
+        cat = [s for s in json.load(open(os.path.join(ROOT, "data", "catalog_more.json"), encoding="utf-8")) if s.get("w")]
+        for s in cat:
+            if s.get("f"):
+                s["img"] = FILE + urllib.parse.quote(s["f"])
+        titles = {s["id"]: s["w"] for s in cat}
+        qids = {s["w"]: s.get("q") for s in cat}
+        tl = list(titles.values())
+    else:
+        cat = json.load(open(os.path.join(ROOT, "data", "catalog.json"), encoding="utf-8"))
+        titles = {s["id"]: urllib.parse.unquote(s.get("wiki", "/wiki/" + s["name"]).rsplit("/wiki/", 1)[1]).replace("_", " ") for s in cat}
+        qids = {}
+        tl = list(titles.values())
+        for i in range(0, len(tl), 40):
+            q = api(EN, prop="pageprops", ppprop="wikibase_item", titles="|".join(tl[i:i + 40]))["query"]
+            for p in q["pages"]:
+                qids[p["title"]] = p.get("pageprops", {}).get("wikibase_item")
 
     # article photos first: the file lists of 50 articles per request, then file details 45 at a time
     raw = {}
@@ -103,8 +119,9 @@ def main():
         cont = {}
         while True:
             d = api(EN, prop="images", imlimit=500, titles="|".join(tl[i:i + 50]), **cont)
+            back = {x["to"]: x["from"] for x in d["query"].get("normalized", []) + d["query"].get("redirects", [])}
             for p in d["query"]["pages"]:
-                raw.setdefault(p["title"], []).extend(x["title"] for x in p.get("images", []))
+                raw.setdefault(back.get(p["title"], p["title"]), []).extend(x["title"] for x in p.get("images", []))
             cont = d.get("continue")
             if not cont:
                 break
@@ -136,6 +153,7 @@ def main():
 
         hero = s.get("img", "")
         hero_name = urllib.parse.unquote(re.sub(r"^\d+px-", "", hero.rsplit("/", 1)[-1])).replace("_", " ") if hero else ""
+        top = 4 if MORE else MAX - 1        # extra photos besides the main one: 3 to 5 in all for the longer list
         picks, authors, seen = [], {}, {hero_name}
 
         def add(c, cap):
@@ -156,7 +174,7 @@ def main():
             pool += quality[i:i + 1] + named[i:i + 1]
         for cap in (2, 4):
             for c in pool:
-                if len(picks) < MAX - 1:
+                if len(picks) < top:
                     add(c, cap)
         for c in rest:
             if len(picks) < 3:
@@ -178,9 +196,10 @@ def main():
     keep = {"lascaux-the-dordogne", "chauvet-cave", "dendera", "caracol", "hadrian-s-wall", "murujuga-rock-art", "tassili-n-ajjer", "zorats-karer-carahunge", "samothrace", "phaistos"}
     out["_last"] = sorted(s["id"] for s in cat if s.get("img") and out[s["id"]] and s["id"] not in keep and (
         s["id"] in manual or re.search(r"\.(svg|png|gif)", s["img"], re.I) or BAD.search(re.sub(r"[_\-.,()]", " ", urllib.parse.unquote(s["img"].rsplit("/", 1)[-1])))))
-    print("shown last:", out["_last"])
-    print("unknown:", manual - {s["id"] for s in cat})
-    target = os.path.join(ROOT, "data", "photos.json")
+    print("shown last:", len(out["_last"]) if MORE else out["_last"])
+    if not MORE:
+        print("unknown:", manual - {s["id"] for s in cat})
+    target = os.path.join(ROOT, "data", "photos_more.json" if MORE else "photos.json")
     with open(target + ".tmp", "w", encoding="utf-8") as f:
         f.write("{\n" + ",\n".join(json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":")) for k, v in out.items()) + "\n}\n")
     os.replace(target + ".tmp", target)
