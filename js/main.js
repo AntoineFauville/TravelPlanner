@@ -133,6 +133,11 @@ async function start() {
   drawWho();
   stars();
   addEventListener('resize', () => { stars(); pad(); });
+  // on a phone the top bar may wrap onto more lines: keep everything below it from sliding underneath
+  new ResizeObserver(() => {
+    const h = Math.ceil($('#top').getBoundingClientRect().height), root = document.documentElement.style;
+    if (innerWidth > 760) root.removeProperty('--top'); else if (h && root.getPropertyValue('--top') !== `${h}px`) { root.setProperty('--top', `${h}px`); pad(); }
+  }).observe($('#top'));
   $('#legend').innerHTML = Object.entries(LABEL).map(([k, t]) => `<span class="tag ${k}">${t}</span>`).join('');
   try { await loadData(); } catch (e) {
     $('#panel').innerHTML = '<div class="stack"><h2>The place data did not load</h2><p>Open the app with start.bat instead of double-clicking index.html.</p></div>';
