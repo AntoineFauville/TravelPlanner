@@ -235,7 +235,9 @@ body:is([data-view=catalogue], [data-view=discover]) #top { background: #081318;
 .ddone { grid-row: 1/-1; align-self: center; text-align: center; display: grid; gap: 22px; max-width: 720px; }
 .dsum { display: flex; flex-wrap: wrap; gap: 14px 34px; justify-content: center; }
 .dsum b { display: block; font: 750 34px/1 var(--head); color: var(--lv); }
-body[data-view=discover] #toast { bottom: auto; top: calc(var(--top) + 58px); }
+/* On Discover the message covers the top bar for a moment, so it never sits on the next photo. */
+body[data-view=discover] #toast { inset: 0 0 auto; height: var(--top); max-width: none; border-radius: 0; transform: translateY(-100%); display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px 16px; font-size: 16px; background: #fff7e0; box-shadow: 0 2px 14px #0007; }
+body[data-view=discover] #toast.on { transform: none; }
 
 /* ---- holidays */
 .tabs { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: #0b1d25; }

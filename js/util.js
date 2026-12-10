@@ -83,5 +83,6 @@ export function toast(text) {
   el.textContent = text;
   el.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('on'), 3800);
+  const quick = document.body.dataset.view === 'discover';
+  toastTimer = setTimeout(() => el.classList.remove('on'), quick ? 2000 : 3800);
 }
