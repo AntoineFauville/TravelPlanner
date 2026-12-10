@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -154,13 +155,19 @@ def main():
         hero = s.get("img", "")
         hero_name = urllib.parse.unquote(re.sub(r"^\d+px-", "", hero.rsplit("/", 1)[-1])).replace("_", " ") if hero else ""
         top = 4 if MORE else MAX - 1        # extra photos besides the main one: 3 to 5 in all for the longer list
-        picks, authors, seen = [], {}, {hero_name}
+        # "é" can be one character or two depending on the source: write names the same way before comparing
+        def same(name):
+            return unicodedata.normalize("NFC", name)
+        picks, authors, seen = [], {}, {same(hero_name)}
 
         def add(c, cap):
-            key = re.sub(r"[^a-z]", "", c["name"].lower())[:22]
-            if c["name"] in seen or key in seen or authors.get(c["by"], 0) >= cap:
+            name = same(c["name"])
+            key = re.sub(r"[^a-z]", "", name.lower())[:22]
+            # a file name can be a redirect to another file (even the main photo): its source page gives the real name
+            real = same(urllib.parse.unquote(c["src"].rsplit("File:", 1)[-1]).replace("_", " ")) if "File:" in c["src"] else name
+            if name in seen or key in seen or real in seen or c["u"] in seen or authors.get(c["by"], 0) >= cap:
                 return
-            seen.update((c["name"], key))
+            seen.update((name, key, real, c["u"]))
             authors[c["by"]] = authors.get(c["by"], 0) + 1
             picks.append(c)
 
