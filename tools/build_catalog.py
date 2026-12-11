@@ -88,6 +88,8 @@ PHOTO_FILE = {
     "Rarotonga": "Maina Island, Aitutaki Lagoon, Cook Islands.jpg", "Raja Ampat Islands": "Wayag Island, Raja Ampat (14467281965).jpg",
     "Palenque": "Temple of Inscriptions, Palenque (2088170629).jpg", "Ellora Caves": "Ellora Cave 16 Kailasa Temple.jpg",
     "Hegra (Mada'in Salih)": "Qasr al Farid.JPG",
+    "Mackenzie Basin": "Twizel landscape.NZ.jpg", "Glenorchy, New Zealand": "Glenorchy at the Head of Lake Wakatipu.jpg",
+    "Mount Victoria (Wellington hill)": "Mount Victoria Park (559073667).jpg",
 }
 
 
@@ -166,7 +168,7 @@ def sid_taken(n, ids):
 
 def main():
     rows, names = [], set()
-    for fname in ("sites.txt", "sites_prehistory.txt", "sites_nature.txt", "sites_extra.txt", "sites_sea.txt"):
+    for fname in ("sites.txt", "sites_prehistory.txt", "sites_nature.txt", "sites_extra.txt", "sites_sea.txt", "sites_film.txt"):
         for n, line in enumerate(open(os.path.join(ROOT, "tools", fname), encoding="utf-8"), 1):
             line = line.strip()
             if not line or line.startswith("#"):

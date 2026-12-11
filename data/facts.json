@@ -972,5 +972,17 @@
 "effelsberg-radio-telescope":{"year": 1972, "when": "since 1972", "civ": "Max Planck Institute", "fact": "For 28 years it was the biggest movable radio telescope in the world."},
 "roque-de-los-muchachos":{"year": 1985, "when": "since 1985", "civ": "European astronomers", "fact": "La Palma has a law to protect its dark sky."},
 "space-shuttle-endeavour-los-angeles":{"year": 2012, "when": "since 2012", "civ": "NASA", "fact": "Endeavour was rolled through the streets of Los Angeles to get here."},
-"zeppelin-museum":{"year": 1996, "when": "since 1996", "civ": "Germany", "fact": "Count Zeppelin flew his first airship from a floating hangar on this lake in 1900."}
+"zeppelin-museum":{"year": 1996, "when": "since 1996", "civ": "Germany", "fact": "Count Zeppelin flew his first airship from a floating hangar on this lake in 1900."},
+"hobbiton-the-shire":{"year": null, "when": "Filmed 1999, rebuilt for The Hobbit in 2011", "civ": "Bilbo, Frodo and the hobbits of the Shire", "fact": "Peter Jackson spotted this sheep farm from the air in 1998. The oak above Bag End is fake: steel and silicone, with every leaf wired on by hand."},
+"mount-doom-ngauruhoe":{"year": null, "when": "Filmed 1999 to 2000", "civ": "Frodo, Sam and Gollum in Mordor", "fact": "The summit is sacred to the Māori tribes here, so its top was never filmed. They ask walkers not to climb to it."},
+"edoras-mount-sunday":{"year": null, "when": "Built and filmed 1999 to 2000", "civ": "King Théoden and the Riders of Rohan", "fact": "The golden hall took months to build and was taken down after filming. The hill and the peaks around it look just as in the film."},
+"rivendell-kaitoke":{"year": null, "when": "Filmed 1999 to 2000", "civ": "Elrond and the elves of Rivendell", "fact": "The elf city was added by computer around the real river and trees. An elvish archway now marks the spot."},
+"paths-of-the-dead-putangirua-pinnacles":{"year": null, "when": "Filmed 2000", "civ": "Aragorn, Legolas and Gimli", "fact": "Rain washes soft gravel away under harder stones, leaving pillars like organ pipes."},
+"glenorchy-paradise":{"year": null, "when": "Filmed 1999 to 2000", "civ": "Saruman, the elves of Lórien and the Fellowship", "fact": "Paradise is a real place name. The Dart River valley became Isengard and the beech forest became Lothlórien and Amon Hen."},
+"river-anduin-kawarau-gorge":{"year": null, "when": "Filmed 2000", "civ": "The Fellowship in their elven boats", "fact": "The giant stone kings were added by computer. The gorge is also where the first bungee jump business opened, in 1988."},
+"arrowtown-ford-of-bruinen":{"year": null, "when": "Filmed 1999 to 2000", "civ": "Arwen, Frodo and the Black Riders", "fact": "The flood of white horses was added by computer. The town grew in the 1862 gold rush and huts of its Chinese miners still stand."},
+"pelennor-fields-twizel":{"year": null, "when": "Filmed 2000", "civ": "The Riders of Rohan against the armies of Mordor", "fact": "The battle was filmed on a sheep station just outside the town. Tours ride out to the field."},
+"mavora-lakes-silverlode-fangorn":{"year": null, "when": "Filmed 2000", "civ": "The Fellowship, Merry, Pippin and the Ents", "fact": "A gravel road leads in and there are only campsites: no shops and no phone signal."},
+"weta-workshop-wellington":{"year": null, "when": "Made 1997 to 2003", "civ": "The workshop's prop and effects crew", "fact": "About 1,800 pairs of rubber hobbit feet were made here, because each pair lasted only a day of filming."},
+"mount-victoria-get-off-the-road":{"year": null, "when": "Filmed 11 October 1999", "civ": "Frodo, Sam, Merry and Pippin", "fact": "It was the very first scene of the trilogy to be filmed."}
 }
