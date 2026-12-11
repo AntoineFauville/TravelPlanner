@@ -61,7 +61,7 @@ Sailing results are planning estimates. Not for navigation.
 | `tools/build_photos.py` | Collects the extra photos into `data/photos.json`; with `more`, for the longer list into `data/photos_more.json` (loaded in the background) |
 | `tools/trips.txt`, `trips_road.txt`, `trips_city.txt`, `trips_sail.txt` | Holiday trips. Edit, then run `python tools/build_trips.py` |
 | `tools/sites_prehistory.txt`, `tools/sites_nature.txt`, `tools/sites_sea.txt` | More places, with their facts (`sites_sea.txt`: sailing islands, pirate towns, space and technology) |
-| `tools/sites_film.txt` | Film locations: the Lord of the Rings sets in New Zealand, with the scene filmed there |
+| `tools/sites_film.txt` | Film locations: the Lord of the Rings sets in New Zealand, Harry Potter in Britain and Indiana Jones around the world, with the scene filmed there |
 | `tools/sites.txt` | The catalogue. Edit, then run `python tools/build_catalog.py` |
 | `tools/sailing.txt` | Ports, passages and seasons. Edit, then run `python tools/build_sailing.py land-10m.json` (the file comes from the `world-atlas` npm package) |
 

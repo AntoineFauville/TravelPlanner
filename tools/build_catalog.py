@@ -90,6 +90,11 @@ PHOTO_FILE = {
     "Hegra (Mada'in Salih)": "Qasr al Farid.JPG",
     "Mackenzie Basin": "Twizel landscape.NZ.jpg", "Glenorchy, New Zealand": "Glenorchy at the Head of Lake Wakatipu.jpg",
     "Mount Victoria (Wellington hill)": "Mount Victoria Park (559073667).jpg",
+    "Glen Coe": "Scotland Glencoe.jpg", "Hulēʻia National Wildlife Refuge": "Menehune Fish Ponds and Huleia River, Lihue - panoramio.jpg",
+    "La Pallice": "Base sous-maine La Rochelle (7).jpg", "Kandy": "SL Kandy asv2020-01 img10 Arthurs Seat view.jpg",
+    "Kairouan": "Kairouan medina walls.jpg", "Gloucester Cathedral": "The Cloisters at Gloucester Cathedral.jpg",
+    "Tozeur": "Sidi Bouhlel 1.jpg", "London King's Cross railway station": "Platform 9 3-4, King's Cross - panoramio - Keith Ruffles.jpg",
+    "Durham Cathedral": "Durham Cathedral Cloister (7166957256).jpg",
 }
 
 
